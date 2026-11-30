@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { env } from "../env";
 import { hmacHex, randomToken, safeEqual } from "../crypto";
-import { log } from "../log";
+import { background, sleep } from "../background";
 import type { PaymentProvider, ProviderPayment } from "./types";
 import { signWebhook, type WebhookEvent } from "./webhook";
 
@@ -58,21 +58,22 @@ export async function mockGatewayPay(providerOrderId: string, scenario: MockScen
   await db.insert(schema.mockGatewayPayments).values({ id: paymentId, providerOrderId, status, amountPaise: order.amountPaise, method });
 
   const delay = Number(process.env.MOCK_WEBHOOK_DELAY_MS ?? 1500);
-  if (scenario === "success") dispatch(order, paymentId, "payment.captured", "captured", method, delay);
-  if (scenario === "declined") dispatch(order, paymentId, "payment.failed", "failed", method, delay);
+  if (scenario === "success") background(() => dispatch(order, paymentId, "payment.captured", "captured", method, delay));
+  if (scenario === "declined") background(() => dispatch(order, paymentId, "payment.failed", "failed", method, delay));
   if (scenario === "pending") {
     // Bank confirms later (e.g. UPI collect / 3-D Secure delay): capture and notify after a longer delay.
     const later = Number(process.env.MOCK_PENDING_CAPTURE_MS ?? 20_000);
-    setTimeout(async () => {
+    background(async () => {
+      await sleep(later);
       await db.update(schema.mockGatewayPayments).set({ status: "captured" }).where(eq(schema.mockGatewayPayments.id, paymentId));
-      dispatch(order, paymentId, "payment.captured", "captured", method, 0);
-    }, later);
+      await dispatch(order, paymentId, "payment.captured", "captured", method, 0);
+    });
   }
   const signature = scenario === "declined" ? null : hmacHex(MOCK_KEY_SECRET(), `${providerOrderId}|${paymentId}`);
   return { paymentId, signature, status };
 }
 
-function dispatch(order: { id: string; amountPaise: number; currency: string; receipt: string }, paymentId: string, event: string, status: string, method: string, delay: number) {
+async function dispatch(order: { id: string; amountPaise: number; currency: string; receipt: string }, paymentId: string, event: string, status: string, method: string, delay: number) {
   const body: WebhookEvent = {
     entity: "event", event, created_at: Math.floor(Date.now() / 1000),
     payload: {
@@ -87,13 +88,13 @@ function dispatch(order: { id: string; amountPaise: number; currency: string; re
   const eventId = `evt_mock_${randomToken(10)}`;
   const copies = Number(process.env.MOCK_WEBHOOK_DUPLICATES ?? 2);
   const url = `${process.env.MOCK_WEBHOOK_TARGET ?? env.appUrl()}/api/payments/webhook`;
+  await sleep(delay);
   for (let i = 0; i < copies; i++) {
-    setTimeout(() => {
-      fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Razorpay-Signature": signWebhook(raw), "X-Razorpay-Event-Id": eventId },
-        body: raw,
-      }).catch((e) => log.warn("mock webhook delivery failed", { err: String(e) }));
-    }, delay + i * 400);
+    if (i) await sleep(400);
+    await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Razorpay-Signature": signWebhook(raw), "X-Razorpay-Event-Id": eventId },
+      body: raw,
+    });
   }
 }

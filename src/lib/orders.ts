@@ -17,6 +17,7 @@ import { receiptEmail, statusEmail, refundEmail } from "./emails";
 import { fmtDay, fmtTime } from "./time";
 import { nextStatus, statusLabel, type OrderStatus } from "./order-status";
 import { randomInt } from "node:crypto";
+import { background } from "./background";
 
 export type Order = typeof schema.orders.$inferSelect;
 export type OrderItem = typeof schema.orderItems.$inferSelect;
@@ -293,7 +294,7 @@ export async function confirmPayment(p: ProviderPayment, source: "webhook" | "ve
     await raiseAlert({ kind: "payment_amount_mismatch", severity: "critical", dedupeKey: `mismatch:${p.id}`, orderId: refundNeeded!.orderId, message: `Payment ${p.id} amount/currency does not match its order. The order was NOT sent to the kitchen.` });
   }
   if (refundNeeded) await issueRefund(refundNeeded);
-  if (outcome === "released") processNotifications().catch((e) => log.warn("notify after payment failed", { err: String(e) }));
+  if (outcome === "released") background(() => processNotifications());
   return outcome;
 }
 
@@ -395,7 +396,7 @@ export async function advanceOrder(orderId: string, from: OrderStatus, actor: St
       await enqueueEmail(tx, { orderId: o.id, kind: "status_update", dedupeKey: `status:${o.id}:${to}`, to: o.customerEmail, ...e });
     }
     return { ok: true };
-  }).then(async (r) => { if (r.ok) processNotifications().catch(() => {}); return r; });
+  }).then(async (r) => { if (r.ok) background(() => processNotifications()); return r; });
 }
 
 export async function setEstimate(orderId: string, estimatedAt: Date, note: string | undefined, actor: StaffActor) {
