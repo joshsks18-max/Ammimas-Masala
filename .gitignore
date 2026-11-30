@@ -39,3 +39,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# app
+.mailbox/
+.env
+.env.*
+!.env.example
+test-results/
+playwright-report/
+backups/
+screenshots/
