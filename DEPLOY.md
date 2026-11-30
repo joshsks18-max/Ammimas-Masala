@@ -1,5 +1,8 @@
 # Deploying Ammima's Masala to Netlify
 
+**Live site:** https://ammimamasala3d.netlify.app (code: https://github.com/joshsks18-max/Ammimas-Masala, branch `main`).
+Every push to `main` redeploys it.
+
 The project is ready to deploy: `npm run build` passes, and `netlify.toml` already tells Netlify how to build it
 (`npm run build`, publish folder `dist`, Node 22), plus security headers and long-lived caching for assets.
 
@@ -41,7 +44,8 @@ Trigger one more deploy afterwards (**Deploys → Trigger deploy**) so the SEO t
 
 The canonical link, social preview image, sitemap and `robots.txt` all use the site's full address.
 During a Netlify build this comes from Netlify's `URL` variable (your custom domain once it's set as primary),
-so nothing needs editing. To force a specific address, add an environment variable `SITE_URL` in Netlify.
+so nothing needs editing. After renaming the site or changing its primary domain, redeploy once
+(**Deploys → Trigger deploy**) so the tags pick up the new address. To force a specific address, add an environment variable `SITE_URL` in Netlify.
 
 ## After it's live
 
