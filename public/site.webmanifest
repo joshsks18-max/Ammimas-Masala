@@ -1,0 +1,14 @@
+{
+  "name": "Ammima's Masala",
+  "short_name": "Ammima's",
+  "description": "Small-batch Indian masalas, ghee and fresh pastes made from family recipes.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbf5e9",
+  "theme_color": "#9d3727",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
