@@ -4,6 +4,8 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # The site's public address, used in SEO and social-preview tags. Change it if you add a custom domain.
+  SITE_URL = "https://ammimamasala3d.netlify.app"
 
 # Security headers for every page
 [[headers]]

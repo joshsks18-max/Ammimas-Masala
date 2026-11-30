@@ -44,8 +44,8 @@ Trigger one more deploy afterwards (**Deploys → Trigger deploy**) so the SEO t
 
 The canonical link, social preview image, sitemap and `robots.txt` all use the site's full address.
 During a Netlify build this comes from Netlify's `URL` variable (your custom domain once it's set as primary),
-so nothing needs editing. After renaming the site or changing its primary domain, redeploy once
-(**Deploys → Trigger deploy**) so the tags pick up the new address. To force a specific address, add an environment variable `SITE_URL` in Netlify.
+It is currently pinned by `SITE_URL` in `netlify.toml` to https://ammimamasala3d.netlify.app.
+If you add a custom domain, change that one line and push.
 
 ## After it's live
 
