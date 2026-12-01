@@ -5,14 +5,18 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // Override default ignores of eslint-config-next.
-  globalIgnores([
-    // Default ignores of eslint-config-next:
-    ".next/**",
-    "out/**",
-    "build/**",
-    "next-env.d.ts",
-  ]),
+  {
+    // React Three Fiber mutates three.js objects inside useFrame by design; the compiler's
+    // immutability rule doesn't model that render loop.
+    files: ["src/components/three/**"],
+    rules: { "react-hooks/immutability": "off" },
+  },
+  {
+    // We read browser-only state (localStorage, WebGL support, consent) after hydration on purpose,
+    // so server and client render the same markup first.
+    rules: { "react-hooks/set-state-in-effect": "warn" },
+  },
+  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", ".data/**"]),
 ]);
 
 export default eslintConfig;
