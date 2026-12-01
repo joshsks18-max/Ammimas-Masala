@@ -69,9 +69,37 @@ async function createLite(): Promise<Driver> {
   };
 }
 
+/**
+ * Refuse to write into a database that belongs to another application (for example one created by
+ * a Marketplace integration shared with another project). Runs before any CREATE or INSERT.
+ */
+async function assertOwnDatabase(query: Query) {
+  const foreign = await query<{ name: string }>(
+    `SELECT table_schema || '.' || table_name AS name FROM information_schema.tables
+     WHERE table_name = '__drizzle_migrations' OR table_name = '_prisma_migrations' OR table_schema = 'drizzle'
+     UNION ALL
+     SELECT 'public.products (different shape)' FROM information_schema.tables t
+     WHERE t.table_schema = 'public' AND t.table_name = 'products'
+       AND NOT EXISTS (SELECT 1 FROM information_schema.columns c
+                       WHERE c.table_schema = 'public' AND c.table_name = 'products' AND c.column_name = 'short_description')
+     LIMIT 1`,
+  );
+  if (foreign.length) {
+    throw new Error(
+      `STORE_DATABASE_URL points at a database used by another app (found ${foreign[0].name}). ` +
+        "Give this store its own empty database.",
+    );
+  }
+}
+
 async function init(): Promise<Driver> {
-  const url = process.env.DATABASE_URL;
+  // A dedicated variable name, so a DATABASE_URL shared with another app is never picked up by accident.
+  const url = process.env.STORE_DATABASE_URL;
+  if (!url && process.env.VERCEL) {
+    throw new Error("STORE_DATABASE_URL is not set. Connect a dedicated Postgres database for the store.");
+  }
   const driver = url ? await createPg(url) : await createLite();
+  await assertOwnDatabase(driver.query);
   await driver.exec(SCHEMA_SQL);
   await seed(driver.query);
   return driver;

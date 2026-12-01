@@ -44,7 +44,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Status ok={shiprocketConfigured()} label="Shiprocket shipping" />
             <Status ok={Boolean(process.env.NEXT_PUBLIC_GA_ID)} label="Google Analytics 4" />
             <Status ok={Boolean(process.env.NEXT_PUBLIC_META_PIXEL_ID)} label="Meta Pixel" />
-            <Status ok={Boolean(process.env.DATABASE_URL)} label="Production database" />
+            <Status ok={Boolean(process.env.STORE_DATABASE_URL)} label="Production database" />
           </ul>
           <p className="mt-4 text-xs leading-relaxed text-ink-soft">
             Keys are set as environment variables on your host, never in this dashboard. Razorpay webhook URL: <code>{SITE.url}/api/payments/razorpay/webhook</code> (events: payment.captured, order.paid, payment.failed).

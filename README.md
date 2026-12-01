@@ -10,7 +10,7 @@ cp .env.example .env.local        # set ADMIN_EMAIL and ADMIN_PASSWORD (10+ char
 npm run dev                        # http://localhost:3000
 ```
 
-With no `DATABASE_URL`, the app runs on an embedded Postgres (PGlite) stored in `./.data/`. The schema and the six products are created automatically on first request. **Prices and stock start empty on purpose:** sign in at `/admin` and set them under *Products & stock*. Until a pack has a price, the store shows "Price coming soon" and blocks adding it to the cart.
+With no `STORE_DATABASE_URL`, the app runs on an embedded Postgres (PGlite) stored in `./.data/`. The schema and the six products are created automatically on first request. **Prices and stock start empty on purpose:** sign in at `/admin` and set them under *Products & stock*. Until a pack has a price, the store shows "Price coming soon" and blocks adding it to the cart.
 
 ## Stack
 
@@ -20,7 +20,7 @@ With no `DATABASE_URL`, the app runs on an embedded Postgres (PGlite) stored in 
 | Styling | Tailwind CSS v4 (tokens in `src/app/globals.css`) |
 | 3D | three.js, React Three Fiber, drei; GSAP ScrollTrigger drives the homepage timeline |
 | Motion | Framer Motion (cart drawer, parallax) |
-| Database | Postgres: Supabase/Neon/any Postgres in production via `DATABASE_URL`, PGlite locally. Same SQL everywhere (`src/lib/schema.ts`). |
+| Database | Postgres: Supabase/Neon/any Postgres in production via `STORE_DATABASE_URL`, PGlite locally. Same SQL everywhere (`src/lib/schema.ts`). |
 | Payments | Razorpay Orders API + Checkout.js, server-side signature and amount verification, signed webhooks |
 | Shipping | Shiprocket: PIN serviceability, shipment creation, AWB tracking |
 
@@ -37,7 +37,7 @@ With no `DATABASE_URL`, the app runs on an embedded Postgres (PGlite) stored in 
 
 ## Deploying (Vercel + Supabase, recommended)
 
-1. **Database.** Create a Supabase project and copy the *Transaction pooler* connection string into `DATABASE_URL`. Tables are created automatically on first request (`CREATE TABLE IF NOT EXISTS`) with Row Level Security enabled and no policies. The app connects as the table owner, so it isn't affected, but Supabase's public `anon`/`authenticated` roles and REST API can't read or write any row.
+1. **Database.** Create a Supabase project and copy the *Transaction pooler* connection string into `STORE_DATABASE_URL`. Tables are created automatically on first request (`CREATE TABLE IF NOT EXISTS`) with Row Level Security enabled and no policies. The app connects as the table owner, so it isn't affected, but Supabase's public `anon`/`authenticated` roles and REST API can't read or write any row.
 2. **Host.** Import the repo into Vercel and set every variable in `.env.example`, especially `SESSION_SECRET` (`openssl rand -hex 32`), `NEXT_PUBLIC_SITE_URL`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`. After the first sign-in creates the owner account, remove `ADMIN_PASSWORD`.
 3. **Razorpay.** Add your Key ID/Secret. Create a webhook to `https://<domain>/api/payments/razorpay/webhook` with events `payment.captured`, `order.paid` and `payment.failed`, and set `RAZORPAY_WEBHOOK_SECRET`. Enable UPI, cards and net banking in the Razorpay dashboard. Test with Razorpay **test keys** before switching to live keys.
 4. **Shiprocket.** Create an API user, set `SHIPROCKET_EMAIL`/`PASSWORD`, then set your pickup PIN code in *Admin > Settings > Shipping*.
@@ -45,7 +45,11 @@ With no `DATABASE_URL`, the app runs on an embedded Postgres (PGlite) stored in 
 
 Upload limits: product photos up to 4MB and GLB models up to 15MB, stored in the database and served from `/api/media/<id>` with immutable caching. On Vercel a request body is capped at 4.5MB, so keep GLB files under ~4MB (Draco/Meshopt-compress them with `npx gltf-transform optimize in.glb out.glb --compress draco --texture-compress webp`) or self-host.
 
-Any Node host works (`npm run build && npm start`). Running without `DATABASE_URL` in production is only suitable for a single long-lived server with a persistent disk.
+Any Node host works (`npm run build && npm start`). Running without `STORE_DATABASE_URL` in production is only suitable for a single long-lived server with a persistent disk; on Vercel the app refuses to start without it.
+
+**Why `STORE_DATABASE_URL` and not `DATABASE_URL`:** database integrations often inject `DATABASE_URL` into every project and branch. Using a dedicated name means the store can never connect to another app's database by accident, and on startup it also refuses any database that already holds another app's tables (Drizzle/Prisma migrations, or a differently shaped `products` table). With Neon from the Vercel Marketplace, connect the store's database with the environment-variable prefix `STORE_`.
+
+`vercel.json` pins the build command to `next build`, so the store builds correctly even inside a Vercel project whose dashboard build command was set for a different app.
 
 ## Replacing the temporary mockups
 
