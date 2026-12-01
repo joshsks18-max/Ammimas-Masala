@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "model:optimize": "npx --yes @gltf-transform/cli@4.5.1 optimize tools/out/jar.raw.glb public/models/jar.glb --compress meshopt --texture-compress webp --texture-size 1024 --palette false --join false --instance false --simplify false",
+    "model:inspect": "npx --yes @gltf-transform/cli@4.5.1 inspect public/models/jar.glb"
   },
   "dependencies": {
     "three": "^0.181.0"

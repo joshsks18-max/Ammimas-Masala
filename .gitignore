@@ -6,3 +6,6 @@ dist/
 .env
 .env.*
 *.tsbuildinfo
+
+# Uncompressed model exports (npm run model:optimize writes the compressed copy to public/models)
+tools/out/

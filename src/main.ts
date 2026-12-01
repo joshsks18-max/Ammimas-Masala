@@ -16,15 +16,16 @@ const renderProducts = (): void => {
 };
 
 /**
- * The 3D jar only loads where it will run smoothly: a desktop-sized screen with a mouse,
- * WebGL available, and no reduced-motion or data-saver preference. Everyone else keeps the
- * static poster image, and never downloads Three.js at all.
+ * The 3D jar loads on desktop and mobile when it can run smoothly: WebGL 2 available, no
+ * reduced-motion or data-saver preference, and not a low-end device (2 or fewer CPU cores or
+ * 2 GB or less memory). Everyone else keeps the static poster image, and never downloads
+ * Three.js or the model at all. Touch devices get a lighter version (see scene.ts).
  * Add ?scene=3d or ?scene=static to the URL to force either version for testing.
  */
 const shouldRun3D = (): boolean => {
   const forced = new URLSearchParams(window.location.search).get('scene');
   if (forced === 'static') return false;
-  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  const nav = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
   const hasWebGL = (() => {
     try {
       return Boolean(document.createElement('canvas').getContext('webgl2'));
@@ -33,10 +34,11 @@ const shouldRun3D = (): boolean => {
     }
   })();
   if (forced === '3d') return hasWebGL;
+  const lowEnd = (nav.hardwareConcurrency ?? 4) <= 2 || (nav.deviceMemory ?? 4) <= 2;
   return (
     hasWebGL &&
-    !connection?.saveData &&
-    window.matchMedia('(min-width: 801px) and (pointer: fine)').matches &&
+    !lowEnd &&
+    !nav.connection?.saveData &&
     !window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
 };
@@ -47,12 +49,27 @@ const startScene = async (): Promise<void> => {
   if (!wrap || !canvas || !shouldRun3D()) return;
   try {
     const { createScene } = await import('./scene');
-    createScene(canvas, () => wrap.classList.add('is-live'));
+    await createScene(canvas, {
+      touch: !window.matchMedia('(hover: hover) and (pointer: fine)').matches,
+      onFirstFrame: () => wrap.classList.add('is-live'),
+    });
   } catch (error) {
     console.warn('3D scene unavailable, keeping the static image.', error);
   }
 };
 
+// Start the 3D scene once the page has painted and the browser is idle, so Three.js and the
+// model never compete with the poster image and product grid for the first load.
+const whenIdle = (callback: () => void): void => {
+  const run = (): void => {
+    // Safari has no requestIdleCallback; fall back to a short delay.
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(callback, { timeout: 2000 });
+    else setTimeout(callback, 300);
+  };
+  if (document.readyState === 'complete') run();
+  else window.addEventListener('load', run, { once: true });
+};
+
 renderProducts();
-void startScene();
+whenIdle(() => void startScene());
 initCartButton();
