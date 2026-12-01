@@ -45,9 +45,17 @@ async function createPg(url: string): Promise<Driver> {
   };
 }
 
+/**
+ * Preview-only: with STORE_DEMO_EPHEMERAL=1 and no STORE_DATABASE_URL, run the embedded database in /tmp.
+ * Each server instance starts empty and loses its data when it is recycled; for showing the site, never for orders.
+ */
+export function isDemoDatabase() {
+  return !process.env.STORE_DATABASE_URL && process.env.STORE_DEMO_EPHEMERAL === "1" && process.env.VERCEL_ENV !== "production";
+}
+
 async function createLite(): Promise<Driver> {
   const { PGlite } = await import("@electric-sql/pglite");
-  const dir = process.env.PGLITE_DIR || "./.data/pglite";
+  const dir = process.env.PGLITE_DIR || (isDemoDatabase() ? "/tmp/ammima-pglite" : "./.data/pglite");
   const { mkdir } = await import("node:fs/promises");
   await mkdir(dir, { recursive: true });
   const db = await PGlite.create(dir);
@@ -95,7 +103,7 @@ async function assertOwnDatabase(query: Query) {
 async function init(): Promise<Driver> {
   // A dedicated variable name, so a DATABASE_URL shared with another app is never picked up by accident.
   const url = process.env.STORE_DATABASE_URL;
-  if (!url && process.env.VERCEL) {
+  if (!url && process.env.VERCEL && !isDemoDatabase()) {
     throw new Error("STORE_DATABASE_URL is not set. Connect a dedicated Postgres database for the store.");
   }
   const driver = url ? await createPg(url) : await createLite();

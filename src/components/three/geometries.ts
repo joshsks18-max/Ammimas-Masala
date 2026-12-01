@@ -79,12 +79,12 @@ export function chilliGeometry({
   const darker = bodyCol.clone().multiplyScalar(0.62);
   paint(tube, (y) => bodyCol.clone().lerp(darker, Math.min(1, Math.max(0, (y / length) * 0.9))));
 
-  const calyx = new THREE.SphereGeometry(girth * 1.05, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55);
+  const calyx = new THREE.SphereGeometry(girth * 0.92, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.42);
   calyx.rotateX(Math.PI);
-  calyx.translate(0, girth * 0.35, 0);
+  calyx.translate(0, girth * 0.55, 0);
   paint(calyx, new THREE.Color(stem));
 
-  const stemGeo = new THREE.CylinderGeometry(girth * 0.18, girth * 0.28, length * 0.22, 8);
+  const stemGeo = new THREE.CylinderGeometry(girth * 0.12, girth * 0.2, length * 0.2, 8);
   stemGeo.translate(0, -length * 0.1, 0);
   stemGeo.rotateZ(0.35);
   paint(stemGeo, new THREE.Color(stem).multiplyScalar(0.85));

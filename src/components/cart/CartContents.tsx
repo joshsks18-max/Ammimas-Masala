@@ -22,7 +22,7 @@ export function CartLines({ compact = false }: { compact?: boolean }) {
     <ul className="grid divide-y divide-mauve/30">
       {quote.lines.map((l) => (
         <li key={l.variantId} className="grid grid-cols-[4.5rem_1fr] gap-4 py-4 first:pt-0">
-          <Link href={`/products/${l.slug}`} className="relative aspect-square overflow-hidden rounded-lg bg-lavender-soft">
+          <Link href={`/products/${l.slug}`} className="relative aspect-square overflow-hidden rounded-lg bg-earth">
             <ProductImage slug={l.slug} name={l.name} imageId={l.imageId} sizes="72px" />
           </Link>
           <div className="min-w-0">

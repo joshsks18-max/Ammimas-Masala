@@ -49,15 +49,17 @@ Any Node host works (`npm run build && npm start`). Running without `STORE_DATAB
 
 **Why `STORE_DATABASE_URL` and not `DATABASE_URL`:** database integrations often inject `DATABASE_URL` into every project and branch. Using a dedicated name means the store can never connect to another app's database by accident, and on startup it also refuses any database that already holds another app's tables (Drizzle/Prisma migrations, or a differently shaped `products` table). With Neon from the Vercel Marketplace, connect the store's database with the environment-variable prefix `STORE_`.
 
+**Preview demo database.** Set `STORE_DEMO_EPHEMERAL=1` on a preview branch, without `STORE_DATABASE_URL`, to run the embedded database in `/tmp` so the site can be reviewed before a real database is connected. Every server instance starts empty and loses its data when it is recycled, a notice says so on every page, and it is ignored in production and whenever `STORE_DATABASE_URL` is set.
+
 `vercel.json` pins the build command to `next build`, so the store builds correctly even inside a Vercel project whose dashboard build command was set for a different app.
 
-## Replacing the temporary mockups
+## Replacing the temporary renders
 
-The jars on the site are **procedural 3D mockups**, labelled "Illustrative mockup" on product pages. To replace them:
+The jars on the site are **procedural 3D renders**: a faceted hexagonal glass jar with a gold lid and a black-and-gold label, set in a spice explosion in each product's colours. Product pages label them "Illustrative 3D render". The label always shows the product name exactly as stored in the admin. To replace them:
 
-- **Photos.** *Admin > Products > Edit* > *Main product photo* and *Gallery*. Uploaded photos replace the mockup on cards, product pages and Open Graph.
-- **3D model.** *Admin > Products > Edit* > *3D model* (GLB). The 360° viewer then shows your model instead of the mockup.
-- **Mockup stills.** `public/mockups/*.webp` are rendered from the mockup jar. Re-render after label changes with `npm run dev` and then `npm run mockups`.
+- **Photos.** *Admin > Products > Edit* > *Main product photo* and *Gallery*. Uploaded photos replace the render on cards, product pages and Open Graph.
+- **3D model.** *Admin > Products > Edit* > *3D model* (GLB). The 360° viewer then shows your model instead of the procedural jar.
+- **Re-rendering.** `public/renders/*.webp` (4:5 product images) and `public/mockups/*.webp` (transparent jars for the no-WebGL homepage) are rendered from the 3D scene. After changing a product name, label design or colours, run `npm run dev` and then `npm run mockups` (or `npm run mockups -- <slug>` for one product).
 
 ## Before going live: information and accounts still needed
 

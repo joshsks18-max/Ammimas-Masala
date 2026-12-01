@@ -76,13 +76,13 @@ export default async function AboutPage() {
             </div>
             {i === 0 || i === 3 ? (
               <Parallax distance={40}>
-                <div className="relative mx-auto aspect-square w-full max-w-md rounded-[2rem] bg-gradient-to-b from-lavender-soft to-lavender">
+                <div className="relative mx-auto aspect-[4/5] w-full max-w-md overflow-hidden rounded-[2rem] bg-earth">
                   <Image
                     src={productImageSrc(products[i === 0 ? 0 : 3]?.slug ?? "signature-chilli-powder", products[i === 0 ? 0 : 3]?.imageId ?? null)}
                     alt={`${products[i === 0 ? 0 : 3]?.name ?? "Product"} jar`}
                     fill
                     sizes="(min-width: 768px) 40vw, 90vw"
-                    className="object-contain p-10"
+                    className="object-cover"
                   />
                 </div>
               </Parallax>

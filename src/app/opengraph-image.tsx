@@ -8,7 +8,7 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 export default async function OgImage() {
-  const jarPng = await sharp(await readFile(path.join(process.cwd(), "public/mockups/signature-chilli-powder.webp"))).png().toBuffer();
+  const jarPng = await sharp(await readFile(path.join(process.cwd(), "public/renders/signature-chilli-powder.webp"))).resize(420, 525).png().toBuffer();
   const serif = await readFile(path.join(process.cwd(), "node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff"));
   return new ImageResponse(
     (
@@ -21,7 +21,7 @@ export default async function OgImage() {
           </div>
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`data:image/png;base64,${jarPng.toString("base64")}`} width={500} height={500} alt="" style={{ marginLeft: "auto", alignSelf: "center" }} />
+        <img src={`data:image/png;base64,${jarPng.toString("base64")}`} width={400} height={500} alt="" style={{ marginLeft: "auto", alignSelf: "center", borderRadius: 24 }} />
       </div>
     ),
     { ...size, fonts: [{ name: "Cormorant", data: serif, weight: 600, style: "normal" }] },

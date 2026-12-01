@@ -29,12 +29,12 @@ export function ProductCard({ product, offer, priority }: { product: ProductCard
     <article className="group flex flex-col rounded-[1.5rem] bg-white p-4 shadow-[0_1px_0_rgba(86,61,103,0.08),0_18px_40px_-28px_rgba(59,41,72,0.45)] sm:p-5">
       <Link
         href={`/products/${product.slug}`}
-        className="relative block overflow-hidden rounded-2xl bg-gradient-to-b from-lavender-soft to-lavender/70"
+        className="relative block overflow-hidden rounded-2xl bg-earth"
         onPointerMove={onMove}
         onPointerLeave={reset}
       >
-        <div ref={tilt} className="relative aspect-[4/4.2] transition-transform duration-300 ease-out will-change-transform">
-          <ProductImage slug={product.slug} name={product.name} imageId={product.imageId} priority={priority} className="object-contain p-4" />
+        <div ref={tilt} className="relative aspect-[4/5] transition-transform duration-300 ease-out will-change-transform">
+          <ProductImage slug={product.slug} name={product.name} imageId={product.imageId} priority={priority} className="object-cover" />
         </div>
         {offer.enabled && (
           <span className="offer-badge absolute left-3 top-3">{offer.label} on {offer.eligibleSize}</span>

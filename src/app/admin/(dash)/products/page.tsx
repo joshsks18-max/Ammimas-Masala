@@ -16,8 +16,8 @@ export default async function AdminProducts({ searchParams }: { searchParams: Pr
         {products.map((p) => (
           <Card key={p.id}>
             <div className="mb-4 flex flex-wrap items-center gap-4">
-              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-lavender-soft">
-                <Image src={productImageSrc(p.slug, p.imageId)} alt="" fill sizes="64px" className="object-contain" />
+              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-earth">
+                <Image src={productImageSrc(p.slug, p.imageId)} alt="" fill sizes="64px" className="object-cover" />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="font-bold">

@@ -4,10 +4,14 @@ import { MockupCapture } from "./MockupCapture";
 
 export const dynamic = "force-dynamic";
 
-/** Development-only: renders a product's mockup jar on a transparent canvas for `npm run mockups`. */
-export default async function MockupPage({ params }: { params: Promise<{ slug: string }> }) {
+/**
+ * Development-only: renders a product's jar for `npm run mockups`.
+ * ?mode=studio → jar on transparent (homepage fallback); ?mode=poster → spice-explosion product render.
+ */
+export default async function MockupPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ mode?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
   const p = await getProduct((await params).slug);
   if (!p) notFound();
-  return <MockupCapture slug={p.slug} name={p.name} />;
+  const mode = (await searchParams).mode === "poster" ? "poster" : "studio";
+  return <MockupCapture slug={p.slug} name={p.name} mode={mode} />;
 }

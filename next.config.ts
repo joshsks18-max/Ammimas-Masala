@@ -7,8 +7,10 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "16mb" },
   },
   outputFileTracingIncludes: {
+    // The embedded Postgres used for local runs and opt-in preview demos loads these at runtime.
+    "/**": ["./node_modules/@electric-sql/pglite/dist/*.wasm", "./node_modules/@electric-sql/pglite/dist/*.data"],
     "/opengraph-image": [
-      "./public/mockups/signature-chilli-powder.webp",
+      "./public/renders/signature-chilli-powder.webp",
       "./node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff",
     ],
   },

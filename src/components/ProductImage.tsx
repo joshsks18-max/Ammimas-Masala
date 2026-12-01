@@ -1,8 +1,8 @@
 import Image from "next/image";
 
-/** Uses the owner's uploaded photo when present, otherwise the labelled temporary 3D mockup render. */
+/** Uses the owner's uploaded photo when present, otherwise the temporary 3D product render. */
 export function productImageSrc(slug: string, imageId: string | null) {
-  return imageId ? `/api/media/${imageId}` : `/mockups/${slug}.webp`;
+  return imageId ? `/api/media/${imageId}` : `/renders/${slug}.webp`;
 }
 
 export function ProductImage({
@@ -23,11 +23,11 @@ export function ProductImage({
   return (
     <Image
       src={productImageSrc(slug, imageId)}
-      alt={imageId ? `${name} by Ammima's Masala` : `${name} jar, illustrative 3D mockup`}
+      alt={imageId ? `${name} by Ammima's Masala` : `${name} jar with an explosion of spice, illustrative 3D render`}
       fill
       sizes={sizes}
       priority={priority}
-      className={className ?? "object-contain"}
+      className={className ?? "object-cover"}
     />
   );
 }

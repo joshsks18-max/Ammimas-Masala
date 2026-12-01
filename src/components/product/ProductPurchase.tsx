@@ -56,7 +56,7 @@ export function ProductPurchase({
   return (
     <div className="grid gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
       <div>
-        <div className="relative aspect-square overflow-hidden rounded-[2rem] bg-gradient-to-b from-lavender-soft to-lavender">
+        <div className="relative aspect-[4/5] overflow-hidden rounded-[2rem] bg-[#090605]">
           {view === "3d" && gl ? (
             <>
               <Viewer
@@ -67,12 +67,12 @@ export function ProductPurchase({
                 showFree={showOffer}
                 freeText={`${formatGrams(offer.freeGrams)} FREE`}
               />
-              <p className="pointer-events-none absolute bottom-4 left-0 right-0 text-center text-xs font-semibold text-plum-deep/70">
-                Drag to turn the jar{modelId ? "" : ". Illustrative mockup"}
+              <p className="pointer-events-none absolute bottom-4 left-0 right-0 text-center text-xs font-semibold text-ivory/70">
+                Drag to turn the jar{modelId ? "" : ". Illustrative 3D render"}
               </p>
             </>
           ) : (
-            <Image src={images[typeof view === "number" ? view : 0]} alt={`${product.name}${product.imageId ? "" : ", illustrative mockup"}`} fill priority sizes="(min-width: 1024px) 50vw, 100vw" className="object-contain p-8" />
+            <Image src={images[typeof view === "number" ? view : 0]} alt={`${product.name}${product.imageId ? "" : ", illustrative mockup"}`} fill priority sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
           )}
           {showOffer && (
             <span className="offer-badge absolute right-4 top-4 text-sm" aria-hidden="true">
@@ -99,9 +99,9 @@ export function ProductPurchase({
               role="tab"
               aria-selected={view === i}
               onClick={() => setView(i)}
-              className={`relative h-20 w-20 overflow-hidden rounded-2xl border-2 bg-lavender-soft ${view === i ? "border-plum" : "border-transparent"}`}
+              className={`relative h-20 w-20 overflow-hidden rounded-2xl border-2 bg-earth ${view === i ? "border-plum" : "border-transparent"}`}
             >
-              <Image src={src} alt={`View ${i + 1}`} fill sizes="80px" className="object-contain p-1.5" />
+              <Image src={src} alt={`View ${i + 1}`} fill sizes="80px" className="object-cover" />
             </button>
           ))}
         </div>

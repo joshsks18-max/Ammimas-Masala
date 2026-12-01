@@ -6,18 +6,11 @@ import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei"
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PRODUCT_THEME } from "@/lib/site";
 import { Jar, type JarContent } from "./Jar";
-import { Swarm, type SwarmGroup } from "./Swarm";
+import { Swarm } from "./Swarm";
 import { Dust, PowderVortex } from "./Particles";
 import { ensureFonts, grainTexture, makeLabelTexture } from "./labelTexture";
-import {
-  chilliGeometry,
-  corianderGeometry,
-  dropletGeometry,
-  garlicGeometry,
-  leafGeometry,
-  rootGeometry,
-  seedGeometry,
-} from "./geometries";
+import { useIngredientSets } from "./ingredients";
+import { SpiceBurst } from "./SpiceBurst";
 import { ACT, lerp, smooth, stage } from "./stage";
 
 export type StageProduct = { slug: string; name: string };
@@ -50,14 +43,11 @@ function Scene({ products, onReady }: { products: StageProduct[]; onReady: () =>
     let alive = true;
     ensureFonts().then(() => {
       if (!alive) return;
-      const w = q === 2 ? 1536 : 1024;
-      const labels = products.map((p) => {
-        const th = PRODUCT_THEME[p.slug];
-        return makeLabelTexture({ name: p.name, labelColor: th.label, accent: p.slug.includes("green") ? "#294d35" : "#a62020" }, w);
-      });
+      const w = q === 2 ? 2048 : 1536;
+      const labels = products.map((p) => makeLabelTexture({ name: p.name, slug: p.slug }, w));
       const chilli = products[chilliIdx];
-      labels.push(makeLabelTexture({ name: chilli.name, labelColor: PRODUCT_THEME[chilli.slug].label, accent: "#a62020", sizeText: "1kg" }, w));
-      const small = makeLabelTexture({ name: chilli.name, labelColor: PRODUCT_THEME[chilli.slug].label, accent: "#a62020", sizeText: "200g FREE" }, 1024);
+      labels.push(makeLabelTexture({ name: chilli.name, slug: chilli.slug, sizeText: "1kg" }, w));
+      const small = makeLabelTexture({ name: chilli.name, slug: chilli.slug, sizeText: "200g FREE" }, 1024);
       const grains = products.map((p) => grainTexture(PRODUCT_THEME[p.slug].fill, PRODUCT_THEME[p.slug].fillDeep));
       grains.push(grains[chilliIdx]);
       setTex({ labels, grains, hero: labels[chilliIdx], small });
@@ -67,40 +57,9 @@ function Scene({ products, onReady }: { products: StageProduct[]; onReady: () =>
     };
   }, [products, chilliIdx, q]);
 
-  // --- materials & geometries (built once) ---
-  const mats = useMemo(() => {
-    const std = (roughness: number, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness: 0, ...extra });
-    const phys = (roughness: number) => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness, clearcoat: 0.6, clearcoatRoughness: 0.4, side: THREE.DoubleSide });
-    return { dried: std(0.42), glossy: phys(0.35), leaf: phys(0.45), matte: std(0.85), ghee: new THREE.MeshPhysicalMaterial({ color: "#f0b93c", roughness: 0.15, clearcoat: 1, emissive: "#6b3c00", emissiveIntensity: 0.25, vertexColors: true }) };
-  }, []);
-
-  const sets = useMemo(() => {
-    const dried = [0, 1, 2].map((s) => chilliGeometry({ body: "#9e1b12", stem: "#6b5a2a", seed: 3 + s, bend: 0.12 + s * 0.06, wrinkle: 0.14 }));
-    const green = chilliGeometry({ body: "#3f7d22", stem: "#5d7d2a", seed: 11, girth: 0.075, length: 1.1, wrinkle: 0.03, bend: 0.22 });
-    const curry = leafGeometry({ color: "#2f5a22", length: 0.42, width: 0.12, seed: 4 });
-    const cori = corianderGeometry("#4f8a2e");
-    const garlic = garlicGeometry();
-    const ginger = rootGeometry("#c9a66b", 5);
-    const turmeric = rootGeometry("#c8771d", 6, true);
-    const cumin = seedGeometry("#6b4a26", "cumin");
-    const pepper = seedGeometry("#2b211b", "pepper");
-    const cinnamon = seedGeometry("#7a4122", "cinnamon");
-    const drop = dropletGeometry();
-    const g = (geometry: THREE.BufferGeometry, material: THREE.Material, count: number, scale: [number, number]): SwarmGroup => ({ geometry, material, count, scale });
-    const n = (x: number) => Math.max(2, Math.round(x * (q === 0 ? 0.55 : 1)));
-    return {
-      hero: dried.map((d) => g(d, mats.dried, n(5), [0.7, 1.05])),
-      byIngredient: {
-        ghee: [g(drop, mats.ghee, n(16), [0.6, 1.3])],
-        masala: [g(curry, mats.leaf, n(10), [0.8, 1.2]), g(cumin, mats.matte, n(26), [0.9, 1.4]), g(pepper, mats.matte, n(18), [0.9, 1.3]), g(cinnamon, mats.matte, n(4), [0.8, 1])],
-        turmeric: [g(turmeric, mats.matte, n(9), [0.9, 1.3])],
-        chilli: [g(dried[0], mats.dried, n(7), [0.7, 1]), g(dried[2], mats.dried, n(6), [0.7, 1])],
-        gingergarlic: [g(garlic, mats.glossy, n(12), [0.9, 1.3]), g(ginger, mats.matte, n(7), [0.9, 1.2])],
-        green: [g(green, mats.glossy, n(7), [0.7, 1]), g(cori, mats.leaf, n(10), [0.9, 1.3]), g(garlic, mats.glossy, n(4), [0.8, 1]), g(ginger, mats.matte, n(3), [0.8, 1])],
-      } as Record<string, SwarmGroup[]>,
-    };
-  }, [mats, q]);
+  const sets = useIngredientSets(q);
+  const burstCount = q === 0 ? 3000 : q === 1 ? 6000 : 10000;
+  const baseScaleForBurst = mobile ? 0.6 : 1;
 
   // --- live refs ---
   const center = useRef(new THREE.Vector3());
@@ -178,13 +137,13 @@ function Scene({ products, onReady }: { products: StageProduct[]; onReady: () =>
       jar.current.scale.setScalar(sc);
       jar.current.position.set(
         baseX + offerShift + pointer.x * 0.08,
-        baseY - 0.95 * sc + Math.sin(time * 0.9) * 0.05,
+        baseY - 1.0 * sc + Math.sin(time * 0.9) * 0.05,
         0,
       );
       jar.current.rotation.set(0.12 + pointer.y * 0.05, -0.35 + Math.sin(time * 0.35) * 0.22 + spin + pointer.x * 0.15, Math.sin(time * 0.6) * 0.02);
       jar.current.visible = vis > 0.01;
-      if (fill.current) fill.current.scale.y = Math.max(0.02, fillLevel * 1.38);
-      mouth.current.set(baseX, baseY + 0.75 * baseS, 0);
+      if (fill.current) fill.current.scale.y = Math.max(0.02, fillLevel * 1.5);
+      mouth.current.set(baseX, baseY + 0.8 * baseS, 0);
       gatherPt.current.set(baseX - (mobile ? 0 : 0.2), baseY + 0.15, 0.6);
     }
 
@@ -193,7 +152,7 @@ function Scene({ products, onReady }: { products: StageProduct[]; onReady: () =>
       const out = smooth((stage.offerAt + 1) - 0.05, (stage.offerAt + 1), t);
       small.current.visible = slide > 0.001;
       const sx = baseX + (mobile ? 1.1 : 1.05) * baseS;
-      small.current.position.set(lerp(sx + 4, sx, slide), baseY - 0.95 * baseS * 0.55 - 0.42 * baseS + Math.sin(time * 1.1 + 1) * 0.04, 0.35);
+      small.current.position.set(lerp(sx + 4, sx, slide), baseY - 1.0 * baseS * 0.55 - 0.45 * baseS + Math.sin(time * 1.1 + 1) * 0.04, 0.35);
       small.current.scale.setScalar(baseS * 0.55 * (1 - out));
       small.current.rotation.set(0.1, -0.5 + (1 - slide) * 2.5 + Math.sin(time * 0.5) * 0.15, 0);
     }
@@ -260,6 +219,27 @@ function Scene({ products, onReady }: { products: StageProduct[]; onReady: () =>
         <meshPhysicalMaterial color="#f2bd45" roughness={0.12} clearcoat={1} emissive="#7a4300" emissiveIntensity={0.35} transparent opacity={0.92} />
       </mesh>
 
+      {/* spice explosions behind the jar: hero chilli, one per product, and the offer */}
+      <SpiceBurst
+        slug="signature-chilli-powder"
+        count={burstCount}
+        position={center}
+        scale={baseScaleForBurst}
+        seed={1}
+        visibility={(t) => 1 - smooth(1.0, 1.22, t)}
+      />
+      {products.map((p, i) => (
+        <SpiceBurst key={`burst-${p.slug}`} slug={p.slug} count={burstCount} position={center} scale={baseScaleForBurst} seed={i + 2} visibility={inRange(i)} />
+      ))}
+      <SpiceBurst
+        slug="signature-chilli-powder"
+        count={burstCount}
+        position={center}
+        scale={baseScaleForBurst}
+        seed={9}
+        visibility={(t) => smooth(stage.offerAt + 0.05, stage.offerAt + 0.3, t)}
+      />
+
       {/* hero chillies: drift, then gather and break into powder */}
       <Swarm
         groups={sets.hero}
@@ -269,11 +249,12 @@ function Scene({ products, onReady }: { products: StageProduct[]; onReady: () =>
         visibility={(t) => (t < ACT.transform ? 1 : 1 - smooth(1.3, 1.42, t))}
         gather={(t) => smooth(1.02, 1.3, t)}
         gatherPoint={gatherPt}
+        clearFront
       />
       <PowderVortex count={q === 0 ? 5000 : q === 1 ? 9000 : 16000} center={gatherPt} mouth={mouth} />
 
       {products.map((p, i) => (
-        <Swarm key={p.slug} groups={sets.byIngredient[PRODUCT_THEME[p.slug].ingredient]} seed={40 + i} center={center} visibility={inRange(i)} />
+        <Swarm key={p.slug} groups={sets.byIngredient[PRODUCT_THEME[p.slug].ingredient]} seed={40 + i} center={center} visibility={inRange(i)} clearFront />
       ))}
       <Swarm
         groups={sets.hero}

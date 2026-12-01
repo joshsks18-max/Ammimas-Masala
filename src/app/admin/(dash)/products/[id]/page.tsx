@@ -91,10 +91,10 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
 
         <div className="grid content-start gap-6">
           <Card title="Main product photo">
-            <div className="relative aspect-square overflow-hidden rounded-xl bg-lavender-soft">
-              <Image src={productImageSrc(p.slug, p.imageId)} alt="" fill sizes="400px" className="object-contain p-4" />
+            <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-earth">
+              <Image src={productImageSrc(p.slug, p.imageId)} alt="" fill sizes="400px" className="object-cover" />
             </div>
-            <p className="mt-2 text-xs text-ink-soft">{p.imageId ? "Your uploaded photo." : "Showing the temporary 3D mockup. Upload real packaging photography to replace it."}</p>
+            <p className="mt-2 text-xs text-ink-soft">{p.imageId ? "Your uploaded photo." : "Showing the temporary 3D render. Upload real packaging photography to replace it."}</p>
             <form action={uploadProductMedia} className="mt-4 grid gap-2">
               <input type="hidden" name="productId" value={p.id} />
               <input type="hidden" name="kind" value="image" />
