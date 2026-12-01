@@ -8,7 +8,8 @@ import { PRODUCT_THEME } from "@/lib/site";
 import { Jar, type JarContent } from "./Jar";
 import { Swarm } from "./Swarm";
 import { Dust, PowderVortex } from "./Particles";
-import { ensureFonts, grainTexture, makeLabelTexture } from "./labelTexture";
+import { ensureFonts, grainTexture, makeLabelMaterialMap, makeLabelTexture } from "./labelTexture";
+import { CinematicFX } from "./CinematicFX";
 import { useIngredientSets } from "./ingredients";
 import { SpiceBurst } from "./SpiceBurst";
 import { ACT, lerp, smooth, stage } from "./stage";
@@ -16,6 +17,9 @@ import { ACT, lerp, smooth, stage } from "./stage";
 export type StageProduct = { slug: string; name: string };
 
 const OFFER_SLOT = 99;
+/** Where the lens focuses: the jar. Updated every frame by the scene, read by the depth-of-field pass. */
+const FOCUS = new THREE.Vector3();
+const FOCUS_REF = { current: FOCUS };
 const EARTH = new THREE.Color("#281a12");
 const CONTENT: Record<string, JarContent> = {
   "homemade-ghee": "ghee",
@@ -36,7 +40,14 @@ function Scene({ products, onReady }: { products: StageProduct[]; onReady: () =>
   const mobile = size.width < 768;
   const q = stage.quality;
 
-  const [tex, setTex] = useState<{ labels: THREE.Texture[]; grains: THREE.Texture[]; hero: THREE.Texture; small: THREE.Texture } | null>(null);
+  const [tex, setTex] = useState<{
+    labels: THREE.Texture[];
+    labelMats: THREE.Texture[];
+    grains: THREE.Texture[];
+    hero: THREE.Texture;
+    small: THREE.Texture;
+    smallMat: THREE.Texture;
+  } | null>(null);
   const chilliIdx = Math.max(0, products.findIndex((p) => p.slug === "signature-chilli-powder"));
 
   useEffect(() => {
@@ -44,13 +55,17 @@ function Scene({ products, onReady }: { products: StageProduct[]; onReady: () =>
     ensureFonts().then(() => {
       if (!alive) return;
       const w = q === 2 ? 2048 : 1536;
+      const mw = q === 2 ? 1024 : 768;
       const labels = products.map((p) => makeLabelTexture({ name: p.name, slug: p.slug }, w));
+      const labelMats = products.map((p) => makeLabelMaterialMap({ name: p.name, slug: p.slug }, mw));
       const chilli = products[chilliIdx];
       labels.push(makeLabelTexture({ name: chilli.name, slug: chilli.slug, sizeText: "1kg" }, w));
+      labelMats.push(makeLabelMaterialMap({ name: chilli.name, slug: chilli.slug, sizeText: "1kg" }, mw));
       const small = makeLabelTexture({ name: chilli.name, slug: chilli.slug, sizeText: "200g FREE" }, 1024);
+      const smallMat = makeLabelMaterialMap({ name: chilli.name, slug: chilli.slug, sizeText: "200g FREE" }, 512);
       const grains = products.map((p) => grainTexture(PRODUCT_THEME[p.slug].fill, PRODUCT_THEME[p.slug].fillDeep));
       grains.push(grains[chilliIdx]);
-      setTex({ labels, grains, hero: labels[chilliIdx], small });
+      setTex({ labels, labelMats, grains, hero: labels[chilliIdx], small, smallMat });
     });
     return () => {
       alive = false;
@@ -67,7 +82,7 @@ function Scene({ products, onReady }: { products: StageProduct[]; onReady: () =>
   const gatherPt = useRef(new THREE.Vector3());
   const dustColor = useRef(new THREE.Color("#e8a55a"));
   const jar = useRef<THREE.Group>(null);
-  const fill = useRef<THREE.Mesh>(null);
+  const fill = useRef<THREE.Group>(null);
   const small = useRef<THREE.Group>(null);
   const rim = useRef<THREE.PointLight>(null);
   const ribbon = useRef<THREE.Mesh>(null);
@@ -166,9 +181,16 @@ function Scene({ products, onReady }: { products: StageProduct[]; onReady: () =>
     }
 
     // camera drift
-    camera.position.x += (pointer.x * 0.3 - camera.position.x) * 0.04;
-    camera.position.y += (0.15 + pointer.y * 0.18 - camera.position.y) * 0.04;
+    // cinematic camera: a slow dolly in and back out across each scene, plus a faint handheld drift
+    const lp = t - Math.floor(t);
+    const dolly = 7.4 - 0.4 * Math.sin(Math.PI * lp);
+    const hx = Math.sin(time * 0.71) * 0.022 + Math.sin(time * 1.37) * 0.011;
+    const hy = Math.sin(time * 0.53 + 1.3) * 0.018 + Math.sin(time * 1.91) * 0.008;
+    camera.position.x += (pointer.x * 0.3 + hx - camera.position.x) * 0.04;
+    camera.position.y += (0.15 + pointer.y * 0.18 + hy - camera.position.y) * 0.04;
+    camera.position.z += (dolly - camera.position.z) * 0.05;
     camera.lookAt(baseX * 0.25, mobile ? 0.3 : baseY * 0.6, 0);
+    FOCUS.copy(center.current);
 
     if (!readied.current && tex) {
       readied.current = true;
@@ -204,6 +226,8 @@ function Scene({ products, onReady }: { products: StageProduct[]; onReady: () =>
           ref={jar}
           fillRef={fill}
           label={label}
+          labelMaterial={slot < 0 ? tex.labelMats[chilliIdx] : tex.labelMats[jarSlot]}
+          hq={q === 2}
           fillMap={CONTENT[slug] === "ghee" ? null : tex.grains[jarSlot]}
           fillColor={CONTENT[slug] === "ghee" ? theme.fill : "#ffffff"}
           content={CONTENT[slug] ?? "powder"}
@@ -211,7 +235,7 @@ function Scene({ products, onReady }: { products: StageProduct[]; onReady: () =>
       )}
       {tex && (
         <group ref={small}>
-          <Jar label={tex.small} fillMap={tex.grains[chilliIdx]} fillColor="#ffffff" content="powder" />
+          <Jar label={tex.small} labelMaterial={tex.smallMat} fillMap={tex.grains[chilliIdx]} fillColor="#ffffff" content="powder" />
         </group>
       )}
 
@@ -271,6 +295,8 @@ function Scene({ products, onReady }: { products: StageProduct[]; onReady: () =>
 
 export default function HomeCanvas({ products, active, onReady }: { products: StageProduct[]; active: boolean; onReady: () => void }) {
   const [dpr, setDpr] = useState<[number, number]>([1, 1.75]);
+  // camera finish follows device quality and steps down if frames start to drop
+  const [fx, setFx] = useState<0 | 1 | 2>(stage.quality);
   return (
     <Canvas
       dpr={dpr}
@@ -278,13 +304,30 @@ export default function HomeCanvas({ products, active, onReady }: { products: St
       camera={{ position: [0, 0.15, 7.4], fov: 33, near: 0.1, far: 40 }}
       gl={{ antialias: stage.quality > 0, powerPreference: "high-performance", alpha: false }}
       onCreated={({ gl }) => {
-        gl.toneMapping = THREE.ACESFilmicToneMapping;
+        gl.toneMapping = fx ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = 1.05;
       }}
       aria-hidden="true"
     >
-      <PerformanceMonitor onDecline={() => setDpr([1, 1])} onIncline={() => setDpr([1, stage.quality === 2 ? 2 : 1.5])} />
+      <PerformanceMonitor
+        onDecline={() => {
+          setDpr([1, 1]);
+          setFx((f) => (f > 0 ? ((f - 1) as 0 | 1) : 0));
+        }}
+        onIncline={() => setDpr([1, stage.quality === 2 ? 2 : 1.5])}
+      />
       <Scene products={products} onReady={onReady} />
+      <ToneMappingSync fx={fx} />
+      <CinematicFX level={fx} focus={FOCUS_REF} bokeh={2.5} />
     </Canvas>
   );
+}
+
+/** Keeps the renderer's own tone mapping off while the cinematic pass (which tone-maps) is active, and on otherwise. */
+function ToneMappingSync({ fx }: { fx: 0 | 1 | 2 }) {
+  const { gl } = useThree();
+  useEffect(() => {
+    gl.toneMapping = fx ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+  }, [fx, gl]);
+  return null;
 }

@@ -24,8 +24,10 @@ const vert = /* glsl */ `
   uniform float uTime;
   uniform float uPixel;
   uniform float uScale;
+  uniform float uFocus;
   varying vec3 vColor;
   varying float vSeed;
+  varying float vBlur;
   void main() {
     vec3 p = position;
     float breathe = 1.0 + sin(uTime * 0.6 + aSeed * 20.0) * 0.025;
@@ -35,7 +37,9 @@ const vert = /* glsl */ `
     vColor = color;
     vSeed = aSeed;
     vec4 mv = modelViewMatrix * vec4(p * uScale, 1.0);
-    gl_PointSize = aSize * uPixel * uScale / -mv.z;
+    // lens: distance from the focal plane opens the particle into a soft bokeh disc
+    vBlur = clamp((abs(-mv.z - uFocus) - 0.6) / 3.2, 0.0, 1.0);
+    gl_PointSize = aSize * uPixel * uScale / -mv.z * (1.0 + vBlur * 1.3);
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -43,11 +47,15 @@ const frag = /* glsl */ `
   uniform float uOpacity;
   varying vec3 vColor;
   varying float vSeed;
+  varying float vBlur;
   void main() {
     float d = length(gl_PointCoord - 0.5);
     if (d > 0.5) discard;
-    float a = smoothstep(0.5, 0.18, d);
-    gl_FragColor = vec4(vColor * (0.85 + vSeed * 0.3), a * uOpacity);
+    // in focus: a crisp grain with a soft edge; out of focus: a faint, flat disc with a brighter rim
+    float core = smoothstep(0.5, mix(0.2, 0.44, vBlur), d);
+    float rim = smoothstep(0.32, 0.47, d) * (1.0 - smoothstep(0.47, 0.5, d)) * vBlur * 0.6;
+    float a = (core + rim) / (1.0 + vBlur * 2.0);
+    gl_FragColor = vec4(vColor * (0.8 + vSeed * 0.3), a * uOpacity);
   }
 `;
 const emberVert = /* glsl */ `
@@ -102,7 +110,8 @@ export function SpiceBurst({
   seed?: number;
 }) {
   const pal = BURST_PALETTE[slug] ?? BURST_PALETTE["signature-chilli-powder"];
-  const { gl } = useThree();
+  const { gl, camera } = useThree();
+  const focusTmp = useMemo(() => new THREE.Vector3(), []);
   const root = useRef<THREE.Group>(null);
   const smoke = useRef<THREE.Group>(null);
 
@@ -181,7 +190,7 @@ export function SpiceBurst({
         fragmentShader: frag,
         transparent: true,
         depthWrite: false,
-        uniforms: { uTime: { value: 0 }, uPixel: { value: 24 }, uScale: { value: scale }, uOpacity: { value: 1 } },
+        uniforms: { uTime: { value: 0 }, uPixel: { value: 24 }, uScale: { value: scale }, uOpacity: { value: 1 }, uFocus: { value: 7 } },
       }),
     [scale],
   );
@@ -230,11 +239,14 @@ export function SpiceBurst({
     mat.uniforms.uTime.value = t;
     mat.uniforms.uPixel.value = px;
     mat.uniforms.uOpacity.value = v;
+    // focus on the jar (this burst's origin)
+    root.current?.getWorldPosition(focusTmp);
+    mat.uniforms.uFocus.value = camera.position.distanceTo(focusTmp);
     emberMat.uniforms.uTime.value = t;
     emberMat.uniforms.uPixel.value = px;
     emberMat.uniforms.uOpacity.value = v;
-    glowMat.opacity = 0.55 * v;
-    smokeMat.opacity = 0.32 * v;
+    glowMat.opacity = 0.26 * v;
+    smokeMat.opacity = 0.15 * v;
     smoke.current?.children.forEach((c, i) => {
       c.rotation.z = t * 0.03 * (i % 2 ? 1 : -1) + i;
     });

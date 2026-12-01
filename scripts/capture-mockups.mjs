@@ -32,8 +32,9 @@ for (const slug of SLUGS.filter((s) => !ONLY || s === ONLY)) {
   for (const mode of ["studio", "poster"]) {
     await page.goto(`${BASE}/dev/mockup/${slug}?mode=${mode}`, { waitUntil: "networkidle" });
     await page.addStyleTag({ content: "html,body{background:transparent!important;margin:0}" });
-    await page.waitForTimeout(mode === "poster" ? 9000 : 5000);
-    const png = await page.locator("#capture").screenshot({ omitBackground: mode === "studio" });
+    await page.waitForTimeout(mode === "poster" ? 25000 : 5000);
+    // software GPUs render the poster scene slowly; give each frame time
+    const png = await page.locator("#capture").screenshot({ omitBackground: mode === "studio", timeout: 240000, animations: "disabled" });
     const out = mode === "studio" ? `public/mockups/${slug}.webp` : `public/renders/${slug}.webp`;
     await sharp(png).webp({ quality: mode === "studio" ? 82 : 84, alphaQuality: 90 }).toFile(out);
     console.log("saved", out);

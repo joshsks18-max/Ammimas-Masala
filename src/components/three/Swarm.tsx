@@ -94,9 +94,9 @@ export function Swarm({
         const oz = Math.sin(ang) * d.r * 0.55 * spread + d.z;
         const oy = d.y * k + Math.sin(time * 0.55 + d.phase) * 0.09;
         // keep the left side (where the copy sits) clear: items drifting left sink back and shrink
-        const leftward = k < 1 ? 0 : Math.max(0, -ox - 1.2);
+        const leftward = k < 1 ? 0 : Math.max(0, -ox - 0.9);
         const front = clearFront && Math.abs(ox) < 1.35 ? Math.min(oz, -0.9 - Math.abs(oz) * 0.3) : oz;
-        p.set(c.x + ox, c.y + oy, c.z + front - leftward * 1.6);
+        p.set(c.x + ox, c.y + oy, c.z + front - leftward * 2.4);
         if (g > 0) p.lerp(tmp.set(gp.x + d.gx, gp.y + d.gy, gp.z + d.gz), g);
         e.set(d.rot.x + time * d.spin.x, d.rot.y + time * d.spin.y, d.rot.z + time * d.spin.z);
         q.setFromEuler(e);

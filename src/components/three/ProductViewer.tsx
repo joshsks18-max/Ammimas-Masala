@@ -6,7 +6,8 @@ import { Bounds, Center, ContactShadows, Environment, Lightformer, MeshReflector
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { PRODUCT_THEME } from "@/lib/site";
 import { Jar, JAR_HEIGHT } from "./Jar";
-import { ensureFonts, grainTexture, makeLabelTexture } from "./labelTexture";
+import { ensureFonts, grainTexture, makeLabelMaterialMap, makeLabelTexture } from "./labelTexture";
+import { CinematicFX } from "./CinematicFX";
 import { BURST_PALETTE, SpiceBurst } from "./SpiceBurst";
 import { Swarm } from "./Swarm";
 import { useIngredientSets } from "./ingredients";
@@ -23,7 +24,7 @@ const CONTENT: Record<string, "ghee" | "paste" | "powder"> = {
 export type ViewerMode = "poster" | "studio";
 
 function useLabels(slug: string, name: string, sizeText: string, freeText: string) {
-  const [tex, setTex] = useState<{ main: THREE.Texture; free: THREE.Texture; grain: THREE.Texture } | null>(null);
+  const [tex, setTex] = useState<{ main: THREE.Texture; mainMat: THREE.Texture; free: THREE.Texture; freeMat: THREE.Texture; grain: THREE.Texture } | null>(null);
   useEffect(() => {
     let alive = true;
     ensureFonts().then(() => {
@@ -31,7 +32,9 @@ function useLabels(slug: string, name: string, sizeText: string, freeText: strin
       const th = PRODUCT_THEME[slug] ?? PRODUCT_THEME["signature-chilli-powder"];
       setTex({
         main: makeLabelTexture({ name, slug, sizeText }, 2048),
+        mainMat: makeLabelMaterialMap({ name, slug, sizeText }, 1024),
         free: makeLabelTexture({ name, slug, sizeText: freeText }, 1536),
+        freeMat: makeLabelMaterialMap({ name, slug, sizeText: freeText }, 768),
         grain: grainTexture(th.fill, th.fillDeep),
       });
     });
@@ -42,7 +45,7 @@ function useLabels(slug: string, name: string, sizeText: string, freeText: strin
   return tex;
 }
 
-function MockJars({ slug, name, sizeText, showFree, freeText }: { slug: string; name: string; sizeText: string; showFree: boolean; freeText: string }) {
+function MockJars({ slug, name, sizeText, showFree, freeText, hq }: { slug: string; name: string; sizeText: string; showFree: boolean; freeText: string; hq: boolean }) {
   const tex = useLabels(slug, name, sizeText, freeText);
   const free = useRef<THREE.Group>(null);
   const main = useRef<THREE.Group>(null);
@@ -64,10 +67,10 @@ function MockJars({ slug, name, sizeText, showFree, freeText }: { slug: string; 
   return (
     <group position={[0, -JAR_HEIGHT / 2, 0]}>
       <group ref={main} rotation={[0, -0.12, 0]}>
-        <Jar label={tex.main} fillMap={fillMap} fillColor={fillColor} content={content} />
+        <Jar label={tex.main} labelMaterial={tex.mainMat} fillMap={fillMap} fillColor={fillColor} content={content} hq={hq} />
       </group>
       <group ref={free} position={[2.6, 0, 0.45]} scale={0.0001} rotation={[0, -0.45, 0]}>
-        <Jar label={tex.free} fillMap={fillMap} fillColor={fillColor} content={content} />
+        <Jar label={tex.free} labelMaterial={tex.freeMat} fillMap={fillMap} fillColor={fillColor} content={content} hq={hq} />
       </group>
     </group>
   );
@@ -91,7 +94,7 @@ function PosterStage({ slug }: { slug: string }) {
   const ingredient = PRODUCT_THEME[slug]?.ingredient ?? "chilli";
   return (
     <>
-      <SpiceBurst slug={slug} count={26000} floorY={-JAR_HEIGHT / 2 + 0.01} seed={3} />
+      <SpiceBurst slug={slug} count={17000} floorY={-JAR_HEIGHT / 2 + 0.01} seed={3} />
       <Swarm groups={sets.byIngredient[ingredient]} seed={17} center={center} radius={[1.3, 2.4]} height={[-0.3, 2.2]} visibility={() => 1} clearFront />
       {/* glossy black floor that reflects the jar and the powder */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -JAR_HEIGHT / 2, 0]}>
@@ -134,6 +137,15 @@ export default function ProductViewer({
 }) {
   const [interacted, setInteracted] = useState(false);
   const poster = mode === "poster";
+  // Full cinematic finish for renders and capable devices; lighter finish elsewhere.
+  const [fx] = useState<0 | 1 | 2>(() => {
+    if (!poster) return 0;
+    if (capture) return 2;
+    if (typeof navigator === "undefined") return 1;
+    const nav = navigator as Navigator & { deviceMemory?: number };
+    return (nav.hardwareConcurrency ?? 4) > 6 && (nav.deviceMemory ?? 8) >= 4 && window.innerWidth >= 768 ? 2 : 1;
+  });
+  const focus = useRef(new THREE.Vector3(0, -0.1, 0));
   const glow = (BURST_PALETTE[slug] ?? BURST_PALETTE["signature-chilli-powder"]).glow;
   return (
     <Canvas
@@ -141,7 +153,8 @@ export default function ProductViewer({
       camera={poster ? { position: [0, 0.5, 6.7], fov: 34 } : { position: [0, 0.5, capture ? 5.1 : 6.2], fov: 32 }}
       gl={{ alpha: !poster, antialias: true, preserveDrawingBuffer: capture }}
       onCreated={({ gl, camera }) => {
-        gl.toneMapping = THREE.ACESFilmicToneMapping;
+        // with the cinematic pass on, its ToneMapping effect does the tone mapping
+        gl.toneMapping = fx ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = poster ? 1.1 : 1;
         if (poster) {
           gl.setClearColor("#090605", 1);
@@ -155,8 +168,8 @@ export default function ProductViewer({
       <directionalLight position={[-3, 5, 6]} intensity={poster ? 2.8 : 2.4} color="#fff0dc" />
       {poster ? (
         <>
-          <pointLight position={[-2.6, 1.2, -1.2]} intensity={40} distance={10} color={glow} />
-          <pointLight position={[2.6, 1.6, -1.2]} intensity={40} distance={10} color={glow} />
+          <pointLight position={[-2.6, 1.2, -1.2]} intensity={32} distance={10} color={glow} />
+          <pointLight position={[2.6, 1.6, -1.2]} intensity={32} distance={10} color={glow} />
           <spotLight position={[0, 6, 3]} angle={0.5} penumbra={0.8} intensity={60} color="#ffe2b8" />
         </>
       ) : (
@@ -169,9 +182,10 @@ export default function ProductViewer({
         {poster && <Lightformer form="rect" intensity={2.5} position={[0, -1, -4]} scale={[8, 2, 1]} color={glow} />}
       </Environment>
       <Suspense fallback={null}>
-        {modelUrl ? <UploadedModel url={modelUrl} /> : <MockJars slug={slug} name={name} sizeText={sizeText} showFree={showFree} freeText={freeText} />}
+        {modelUrl ? <UploadedModel url={modelUrl} /> : <MockJars slug={slug} name={name} sizeText={sizeText} showFree={showFree} freeText={freeText} hq={poster && fx === 2} />}
         {poster && <PosterStage slug={slug} />}
       </Suspense>
+      {poster && <CinematicFX level={fx} focus={focus} bokeh={capture ? 2 : 2} grain={capture ? 0.03 : 0.045} />}
       {!poster && <ContactShadows position={[0, -JAR_HEIGHT / 2 - 0.01, 0]} opacity={0.35} scale={7} blur={2.6} far={2} color="#3b2948" />}
       {!capture && (
         <OrbitControls

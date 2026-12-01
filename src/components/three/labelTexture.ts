@@ -153,13 +153,14 @@ function goldSprig(ctx: CanvasRenderingContext2D, s: number, flip = 1) {
   ctx.restore();
 }
 
-function drawArt(ctx: CanvasRenderingContext2D, art: Art, s: number, goldFill: CanvasGradient) {
+function drawArt(ctx: CanvasRenderingContext2D, art: Art, s: number, goldFill: CanvasGradient | string, mask = false) {
   ctx.save();
   ctx.fillStyle = goldFill;
   goldSprig(ctx, s, 1);
   ctx.fillStyle = goldFill;
   goldSprig(ctx, s, -1);
   ctx.restore();
+  if (mask) return;
   switch (art) {
     case "chilli":
       ctx.save();
@@ -290,29 +291,34 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
   return lines;
 }
 
-export function makeLabelTexture(spec: LabelSpec, width = 2048) {
+/**
+ * Material channels for the label, in the glTF layout three.js reads: G = roughness, B = metalness.
+ * Gold foil is polished metal; the black stock and printed inks are satin paper.
+ */
+const MASK = { paper: "rgb(0,185,0)", ink: "rgb(0,150,0)", foil: "rgb(0,72,200)" };
+
+function drawLabel(ctx: CanvasRenderingContext2D, W: number, H: number, spec: LabelSpec, mask: boolean) {
   const style = LABEL_STYLE[spec.slug] ?? LABEL_STYLE["signature-chilli-powder"];
-  const W = width;
-  const H = Math.round(W * 0.43);
   const panel = W / 3;
-  const c = document.createElement("canvas");
-  c.width = W;
-  c.height = H;
-  const ctx = c.getContext("2d")!;
 
-  // black stock with a faint warm grain
-  ctx.fillStyle = INK;
-  ctx.fillRect(0, 0, W, H);
-  const img = ctx.getImageData(0, 0, W, H);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const n = Math.random() * 9;
-    img.data[i] += n;
-    img.data[i + 1] += n * 0.8;
-    img.data[i + 2] += n * 0.6;
+  if (mask) {
+    ctx.fillStyle = MASK.paper;
+    ctx.fillRect(0, 0, W, H);
+  } else {
+    // black stock with a faint warm grain
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, 0, W, H);
+    const img = ctx.getImageData(0, 0, W, H);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const n = Math.random() * 9;
+      img.data[i] += n;
+      img.data[i + 1] += n * 0.8;
+      img.data[i + 2] += n * 0.6;
+    }
+    ctx.putImageData(img, 0, 0);
   }
-  ctx.putImageData(img, 0, 0);
 
-  const g = gold(ctx, 0, 0, W, H);
+  const g = mask ? MASK.foil : gold(ctx, 0, 0, W, H);
   ctx.strokeStyle = g;
   ctx.fillStyle = g;
 
@@ -351,7 +357,7 @@ export function makeLabelTexture(spec: LabelSpec, width = 2048) {
   ctx.textBaseline = "alphabetic";
 
   // brand wordmark
-  ctx.fillStyle = CREAM;
+  ctx.fillStyle = mask ? MASK.ink : CREAM;
   ctx.font = `600 ${H * 0.085}px "Cormorant Garamond", Georgia, serif`;
   let wm = H * 0.085;
   while (ctx.measureText("Ammima's Masala").width > panel * 0.74 && wm > 10) {
@@ -385,8 +391,8 @@ export function makeLabelTexture(spec: LabelSpec, width = 2048) {
   }
   const shadowBlur = H * 0.01;
   ctx.shadowColor = style.accent;
-  ctx.shadowBlur = shadowBlur;
-  ctx.fillStyle = style.accent;
+  ctx.shadowBlur = mask ? 0 : shadowBlur;
+  ctx.fillStyle = mask ? MASK.ink : style.accent;
   const lh = px * 1.02;
   const nameTop = H * 0.45 + (lines.length === 1 ? lh * 0.4 : 0);
   lines.forEach((l, i) => ctx.fillText(l, cx, nameTop + i * lh));
@@ -395,7 +401,7 @@ export function makeLabelTexture(spec: LabelSpec, width = 2048) {
   // ingredient illustration
   ctx.save();
   ctx.translate(cx, Math.min(H * 0.77, nameTop + lines.length * lh + H * 0.08));
-  drawArt(ctx, style.art, panel * 0.42, g);
+  drawArt(ctx, style.art, panel * 0.42, g, mask);
   ctx.restore();
 
   if (spec.sizeText) {
@@ -403,10 +409,53 @@ export function makeLabelTexture(spec: LabelSpec, width = 2048) {
     ctx.font = `700 ${H * 0.032}px "Manrope Variable", sans-serif`;
     ctx.fillText(spec.sizeText, cx, H * 0.9);
   }
+}
 
-  const tex = new THREE.CanvasTexture(c);
+function labelCanvas(spec: LabelSpec, width: number, mask: boolean) {
+  const c = document.createElement("canvas");
+  c.width = width;
+  c.height = Math.round(width * 0.43);
+  drawLabel(c.getContext("2d")!, c.width, c.height, spec, mask);
+  return c;
+}
+
+/** Colour artwork for the label. */
+export function makeLabelTexture(spec: LabelSpec, width = 2048) {
+  const tex = new THREE.CanvasTexture(labelCanvas(spec, width, false));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
+  return tex;
+}
+
+/** Roughness (G) and metalness (B) for the label, so the gold foil reads as metal. Linear data, not colour. */
+export function makeLabelMaterialMap(spec: LabelSpec, width = 1024) {
+  const tex = new THREE.CanvasTexture(labelCanvas(spec, width, true));
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/** Normal map with fine vertical ridges for the knurled edge of the gold lid. */
+export function knurlNormalMap(ridges = 180, width = 1024) {
+  const c = document.createElement("canvas");
+  c.width = width;
+  c.height = 4;
+  const ctx = c.getContext("2d")!;
+  const img = ctx.createImageData(width, 4);
+  for (let x = 0; x < width; x++) {
+    const nx = Math.sin((x / width) * ridges * Math.PI * 2);
+    for (let y = 0; y < 4; y++) {
+      const i = (y * width + x) * 4;
+      img.data[i] = 128 + nx * 90;
+      img.data[i + 1] = 128;
+      img.data[i + 2] = 255;
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
   return tex;
 }
 

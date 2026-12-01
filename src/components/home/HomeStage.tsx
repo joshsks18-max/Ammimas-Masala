@@ -7,6 +7,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { stage } from "@/components/three/stage";
 import type { StageProduct } from "@/components/three/HomeScene";
+import { sound } from "@/lib/sound";
+import { SoundToggle } from "./SoundToggle";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -28,7 +30,10 @@ function detect(): { mode: Mode; quality: 0 | 1 | 2 } {
   const cores = nav.hardwareConcurrency ?? 4;
   const mem = nav.deviceMemory ?? 4;
   const small = window.innerWidth < 768;
-  const quality: 0 | 1 | 2 = cores <= 4 || mem <= 2 ? 0 : small || cores <= 6 ? 1 : 2;
+  let quality: 0 | 1 | 2 = cores <= 4 || mem <= 2 ? 0 : small || cores <= 6 ? 1 : 2;
+  // ?quality=0|1|2 forces a level, for checking each tier on any machine
+  const forced = new URLSearchParams(window.location.search).get("quality");
+  if (forced === "0" || forced === "1" || forced === "2") quality = Number(forced) as 0 | 1 | 2;
   return { mode: "webgl", quality };
 }
 
@@ -71,11 +76,26 @@ export function HomeStage({ products, children }: { products: StageProduct[]; ch
           start: i === 0 ? "top top" : "top center",
           end: "bottom center",
           onUpdate: (self) => {
+            const prev = stage.t;
             stage.t = base + self.progress;
+            sound.cues(prev, stage.t, stage.offerAt);
           },
-          onLeave: () => (stage.t = base + 1),
-          onLeaveBack: () => (stage.t = base),
+          onLeave: () => {
+            sound.cues(stage.t, base + 1, stage.offerAt);
+            stage.t = base + 1;
+          },
+          onLeaveBack: () => {
+            sound.cues(stage.t, base, stage.offerAt);
+            stage.t = base;
+          },
         });
+      });
+      // Scroll speed drives the powder rustle.
+      ScrollTrigger.create({
+        trigger: root.current,
+        start: "top top",
+        end: "bottom bottom",
+        onUpdate: (self) => sound.velocity(self.getVelocity()),
       });
       // Fade the stage out as the shop section slides over it, then stop rendering.
       const end = root.current?.querySelector<HTMLElement>("[data-stage-end]");
@@ -89,8 +109,14 @@ export function HomeStage({ products, children }: { products: StageProduct[]; ch
         ScrollTrigger.create({
           trigger: end,
           start: "bottom top",
-          onEnter: () => setActive(false),
-          onLeaveBack: () => setActive(true),
+          onEnter: () => {
+            setActive(false);
+            sound.setStageActive(false);
+          },
+          onLeaveBack: () => {
+            setActive(true);
+            sound.setStageActive(true);
+          },
         });
       }
       // Copy in each act rises in once as the act arrives: the one orchestrated reveal on the page.
@@ -131,6 +157,7 @@ export function HomeStage({ products, children }: { products: StageProduct[]; ch
           <div className="h-full origin-left bg-turmeric transition-transform duration-500" style={{ transform: `scaleX(${progress})` }} />
         </div>
       )}
+      {mode === "webgl" && <SoundToggle />}
       <div className="relative z-10">{children}</div>
     </div>
   );
