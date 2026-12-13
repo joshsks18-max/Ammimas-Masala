@@ -1,0 +1,23 @@
+# Calls the maintenance endpoint every 5 minutes: expires unpaid reservations, reconciles payments the
+# webhook missed, retries emails/refunds, and raises alerts. Use this OR your host's scheduler (not both
+# is fine too — the endpoint is idempotent). GitHub may delay scheduled runs by several minutes under load,
+# so a host scheduler (Vercel Schedules, Render cron, cron-job.org) is preferred for production.
+# Repository secrets needed: APP_URL (e.g. https://ammimasmasala.in) and CRON_SECRET.
+name: Maintenance tick
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Call /api/cron/tick
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          test -n "$APP_URL" || { echo "APP_URL secret not set — skipping"; exit 0; }
+          curl --fail-with-body -sS -m 60 -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/tick"

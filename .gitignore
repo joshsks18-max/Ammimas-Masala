@@ -1,0 +1,14 @@
+node_modules
+.next
+.env
+.env.*
+!.env.example
+.mail
+/test-results
+/playwright-report
+*.tsbuildinfo
+next-env.d.ts
+/reports/tmp
+/tests/e2e/.auth
+/.mail-*
+/.mail-e2e
