@@ -37,7 +37,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-      - run: npx prisma migrate deploy && npm run build
+      # Store pages are prerendered from the database, so it needs the seed before the build.
+      - run: npx prisma migrate deploy && npm run db:seed && npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - if: failure()
